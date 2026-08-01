@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>S-Rank Federated IIoT Engine</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 10px rgba(59, 130, 246, 0.5); }
+            50% { box-shadow: 0 0 20px rgba(59, 130, 246, 0.8); }
+        }
+        .node-active { animation: pulse-glow 2s infinite; }
+        .console-font { font-family: 'Courier New', monospace; }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-200 min-h-screen p-4 md:p-8">
+
+    <div class="max-w-7xl mx-auto">
+        <header class="mb-8 border-b border-slate-800 pb-4">
+            <h1 class="text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-emerald-400">IIoT FL Engine v2.0</h1>
+            <p class="text-slate-500 mt-2">Distributed Anomaly Detection | Federated Averaging (FedAvg) | Security Stress Test</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-1 bg-slate-900 p-6 rounded-2xl border border-slate-700 shadow-2xl">
+                <h2 class="text-xl font-bold mb-6 text-blue-400 flex items-center">
+                    <svg class="w-6 h-6 mr-2" fill="currentColor" viewBox="0 0 20 20"><path d="M10 2a8 8 0 100 16 8 8 0 000-16zM7 9a1 1 0 112 0 1 1 0 01-2 0zm7-1a1 1 0 11-2 0 1 1 0 012 0z"/></svg>
+                    Global Aggregator
+                </h2>
+                <div class="space-y-4">
+                    <div class="bg-slate-950 p-4 rounded-lg">
+                        <p class="text-xs text-slate-500 uppercase font-bold tracking-wider">Current Round</p>
+                        <p id="round-count" class="text-3xl font-mono">0</p>
+                    </div>
+                    <div class="bg-slate-950 p-4 rounded-lg">
+                        <p class="text-xs text-slate-500 uppercase font-bold tracking-wider">System Loss</p>
+                        <p id="system-loss" class="text-xl font-mono text-emerald-400">0.0000</p>
+                    </div>
+                    <button onclick="engine.aggregate()" class="w-full py-3 bg-blue-600 hover:bg-blue-500 rounded-xl font-bold transition transform active:scale-95 shadow-lg">Run Global Aggregation</button>
+                    <button onclick="engine.simulateAttack()" class="w-full py-2 bg-red-900/30 hover:bg-red-900/50 border border-red-800 text-red-400 rounded-xl text-sm transition">Inject Malicious Weights</button>
+                </div>
+            </div>
+
+            <div class="lg:col-span-2 bg-slate-900 p-6 rounded-2xl border border-slate-700">
+                <canvas id="flChart" class="w-full h-64"></canvas>
+            </div>
+        </div>
+
+        <div class="mt-8">
+            <h2 class="text-xl font-bold mb-4">Edge Nodes</h2>
+            <div id="nodes-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+        </div>
+
+        <div class="mt-8 bg-black p-4 rounded-xl border border-slate-800 h-40 overflow-y-auto console-font text-xs text-emerald-500">
+            <div id="console-log">> System initialized. Ready for training...</div>
+        </div>
+    </div>
+
+    <script>
+        class EdgeNode {
+            constructor(id) {
+                this.id = id;
+                this.loss = Math.random() * 0.8;
+                this.accuracy = 0.7;
+                this.status = 'Idle';
+            }
+            train() {
+                this.status = 'Training';
+                return new Promise(resolve => {
+                    setTimeout(() => {
+                        this.loss = Math.max(0.01, this.loss * 0.7);
+                        this.accuracy = Math.min(0.99, this.accuracy + 0.05);
+                        this.status = 'Idle';
+                        resolve();
+                    }, 800);
+                });
+            }
+        }
+
+        class Engine {
+            constructor() {
+                this.nodes = [new EdgeNode(1), new EdgeNode(2), new EdgeNode(3), new EdgeNode(4)];
+                this.round = 0;
+                this.lossHistory = [];
+                this.initChart();
+                this.render();
+            }
+
+            initChart() {
+                const ctx = document.getElementById('flChart').getContext('2d');
+                this.chart = new Chart(ctx, {
+                    type: 'line',
+                    data: { labels: [], datasets: [{ label: 'Global Loss', data: [], borderColor: '#10b981', fill: true, tension: 0.4 }] },
+                    options: { responsive: true, maintainAspectRatio: false }
+                });
+            }
+
+            log(msg) {
+                const logEl = document.getElementById('console-log');
+                logEl.innerHTML += `<br>> ${msg}`;
+                logEl.scrollTop = logEl.scrollHeight;
+            }
+
+            async trainAll() {
+                this.log("Starting training round...");
+                await Promise.all(this.nodes.map(n => n.train()));
+                this.render();
+            }
+
+            async aggregate() {
+                await this.trainAll();
+                const avgLoss = this.nodes.reduce((a, b) => a + b.loss, 0) / this.nodes.length;
+                this.round++;
+                this.lossHistory.push(avgLoss);
+                
+                document.getElementById('round-count').innerText = this.round;
+                document.getElementById('system-loss').innerText = avgLoss.toFixed(4);
+                
+                this.chart.data.labels.push(this.round);
+                this.chart.data.datasets[0].data.push(avgLoss);
+                this.chart.update();
+                this.log(`Aggregated model weights. New Global Loss: ${avgLoss.toFixed(4)}`);
+            }
+
+            simulateAttack() {
+                const victim = this.nodes[Math.floor(Math.random() * this.nodes.length)];
+                victim.loss = 2.5; // Poisoned data
+                this.log(`WARNING: Adversarial attack detected on Node ${victim.id}!`);
+                this.render();
+            }
+
+            render() {
+                const container = document.getElementById('nodes-container');
+                container.innerHTML = this.nodes.map(node => `
+                    <div class="bg-slate-800 p-4 rounded-xl border ${node.loss > 1 ? 'border-red-500' : 'border-slate-700'} ${node.status === 'Training' ? 'node-active' : ''}">
+                        <div class="flex justify-between mb-2">
+                            <span class="font-bold">Node ${node.id}</span>
+                            <span class="text-xs px-2 py-1 bg-slate-900 rounded">${node.status}</span>
+                        </div>
+                        <p class="text-sm">Loss: ${node.loss.toFixed(3)}</p>
+                        <p class="text-sm">Acc: ${(node.accuracy * 100).toFixed(0)}%</p>
+                    </div>
+                `).join('');
+            }
+        }
+
+        const engine = new Engine();
+    </script>
+</body>
+</html>

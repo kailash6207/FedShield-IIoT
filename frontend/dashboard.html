@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>S-Rank Live Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen p-8">
+    
+    <div class="max-w-6xl mx-auto">
+        <header class="mb-8 border-b border-slate-800 pb-4 flex justify-between items-center">
+            <div>
+                <h1 class="text-3xl font-extrabold tracking-tight text-blue-400">IIoT FL Engine v2.0</h1>
+                <p class="text-slate-400 text-sm mt-1">Connected to: <span id="server-url" class="font-mono text-emerald-400">http://localhost:8000</span></p>
+            </div>
+            <div id="connection-badge" class="px-3 py-1 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold rounded-full animate-pulse">
+                ● Live Sync Active
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <!-- Aggregator Status Card -->
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-xl">
+                <h2 class="text-sm font-semibold tracking-wider uppercase text-slate-400 mb-4">Global Aggregator</h2>
+                
+                <div class="mb-6">
+                    <span class="text-xs text-slate-500 uppercase font-bold">Nodes Connected</span>
+                    <div id="nodes-count" class="text-4xl font-black text-white mt-1">0</div>
+                </div>
+
+                <div class="mb-6">
+                    <span class="text-xs text-slate-500 uppercase font-bold">System Status</span>
+                    <div id="agg-status" class="text-xl font-bold text-emerald-400 mt-1">Online</div>
+                </div>
+
+                <button onclick="injectAttack()" class="w-full py-3 bg-red-950/40 hover:bg-red-900/50 border border-red-800/60 text-red-400 font-semibold rounded-lg transition text-sm shadow-lg">
+                    Inject Malicious Weights
+                </button>
+            </div>
+
+            <!-- Chart Card -->
+            <div class="md:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-xl flex flex-col justify-between">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-sm font-semibold tracking-wider uppercase text-slate-400">Network Telemetry (Active Nodes Stream)</h2>
+                    <span class="text-xs font-mono text-slate-500">Auto-polling every 2s</span>
+                </div>
+                <div class="h-64 relative">
+                    <canvas id="telemetryChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- NEW: Enterprise Upgrades Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- Live Model Weights Matrix -->
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-xl">
+                <h2 class="text-sm font-semibold tracking-wider uppercase text-slate-400 mb-3">Live Global Model Weights (Vector)</h2>
+                <p class="text-xs text-slate-500 mb-4">Secured via Local Differential Privacy & Median Aggregation</p>
+                <div id="weights-display" class="bg-slate-950 border border-slate-800 rounded-lg p-4 font-mono text-xs text-emerald-400 overflow-x-auto h-28 flex items-center">
+                    Awaiting aggregation cycle...
+                </div>
+            </div>
+
+            <!-- Security Audit Log Feed -->
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-6 shadow-xl flex flex-col">
+                <h2 class="text-sm font-semibold tracking-wider uppercase text-slate-400 mb-3">Security Audit Log</h2>
+                <p class="text-xs text-slate-500 mb-4">Real-time threat detection and defense stream</p>
+                <div id="audit-log" class="bg-slate-950 border border-slate-800 rounded-lg p-3 font-mono text-xs text-slate-300 overflow-y-auto h-28 space-y-1">
+                    <div class="text-slate-500">[System] Initialized secure handshake...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:8000';
+
+        // Setup Chart.js
+        const ctx = document.getElementById('telemetryChart').getContext('2d');
+        const telemetryChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [{
+                    label: 'Nodes Active',
+                    data: [],
+                    borderColor: '#3b82f6',
+                    backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                    borderWidth: 2,
+                    fill: true,
+                    tension: 0.3
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { beginAtZero: true, max: 4, grid: { color: '#1e293b' }, ticks: { color: '#64748b' } },
+                    x: { grid: { display: false }, ticks: { color: '#64748b' } }
+                },
+                plugins: { legend: { display: false } }
+            }
+        });
+
+        function logEvent(message, isWarning = false) {
+            const logBox = document.getElementById('audit-log');
+            const timeStr = new Date().toLocaleTimeString();
+            const colorClass = isWarning ? 'text-red-400 font-bold' : 'text-slate-300';
+            logBox.innerHTML += `<div class="${colorClass}">[${timeStr}] ${message}</div>`;
+            logBox.scrollTop = logBox.scrollHeight;
+        }
+
+        async function injectAttack() {
+            const maliciousPayload = {
+                client_id: "ATTACKER_NODE",
+                weights: [2.5, 2.8, 3.1, 2.9, 2.7, 3.0, 2.6, 2.8, 2.9, 3.2],
+                sample_size: 100
+            };
+
+            try {
+                const response = await fetch(`${API_URL}/aggregate`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(maliciousPayload)
+                });
+                if(response.ok) {
+                    logEvent("ALERT: Poisoned telemetry payload transmitted to aggregator!", true);
+                }
+            } catch (e) {
+                logEvent("ERROR: Failed to transmit attack payload.", true);
+            }
+        }
+
+        async function fetchTelemetry() {
+            try {
+                const response = await fetch(`${API_URL}/`);
+                const data = await response.json();
+
+                document.getElementById('nodes-count').innerText = data.updates_count;
+                
+                // Update Global Weights View
+                if (data.global_weights) {
+                    const formattedWeights = data.global_weights.map(w => w.toFixed(4)).join(', ');
+                    document.getElementById('weights-display').innerText = `[${formattedWeights}]`;
+                }
+
+                // Threat telemetry handling
+                const statusEl = document.getElementById('agg-status');
+                if (data.attack_detected) {
+                    if (statusEl.innerText !== "ATTACK DETECTED!") {
+                        logEvent("DEFENSE TRIGGERED: Malicious anomaly isolated via Median Aggregation.", true);
+                    }
+                    statusEl.innerText = "ATTACK DETECTED!";
+                    statusEl.className = "text-xl font-bold text-red-500 mt-1 animate-pulse";
+                } else {
+                    statusEl.innerText = "Online";
+                    statusEl.className = "text-xl font-bold text-emerald-400 mt-1";
+                }
+
+                // Update Chart Stream
+                const now = new Date().toLocaleTimeString();
+                if (telemetryChart.data.labels.length > 10) {
+                    telemetryChart.data.labels.shift();
+                    telemetryChart.data.datasets[0].data.shift();
+                }
+                telemetryChart.data.labels.push(now);
+                telemetryChart.data.datasets[0].data.push(data.updates_count);
+                telemetryChart.update();
+
+            } catch (error) {
+                document.getElementById('agg-status').innerText = "Offline";
+                document.getElementById('agg-status').className = "text-xl font-bold text-red-500 mt-1";
+            }
+        }
+
+        // Poll every 2 seconds
+        setInterval(fetchTelemetry, 2000);
+    </script>
+</body>
+</html>
